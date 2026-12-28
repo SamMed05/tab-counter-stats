@@ -17,8 +17,30 @@ document.addEventListener("DOMContentLoaded", () => {
   const importFileInput = document.getElementById("importFileInput");
 
   // Settings and chart variables
-  let stepEnabled = false, autoScale = false, dateFormatType = 'dd/mm', showTabsNumber = true;
+  const validTimeRanges = ['today', 'week', 'month', 'year', 'allTime'];
+  const timeButtonMap = {
+    today: document.getElementById('todayButton'),
+    week: document.getElementById('weekButton'),
+    month: document.getElementById('monthButton'),
+    year: document.getElementById('yearButton'),
+    allTime: document.getElementById('allTimeButton'),
+  };
+  let stepEnabled = false, autoScale = false, dateFormatType = 'dd/mm', showTabsNumber = true, selectedTimeRange = 'today';
   let chart, timeChart;
+
+  // Theme helper following system/Chrome preference
+  const darkModeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  const getChartTheme = () => {
+    const isDark = darkModeQuery.matches;
+    return {
+      tickColor: isDark ? '#e8eaed' : 'black',
+      legendColor: isDark ? '#e8eaed' : '#3c4043',
+      gridColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.1)',
+      lineColor: isDark ? 'rgb(102, 157, 246)' : 'rgb(26, 115, 232)',
+      lineFillStart: isDark ? 'rgba(102, 157, 246, 0.45)' : 'rgba(26, 115, 232, 0.5)',
+      lineFillEnd: isDark ? 'rgba(102, 157, 246, 0)' : 'rgba(26, 115, 232, 0)',
+    };
+  };
 
   // Helper: update badge on popup via background operations
   const updateBadge = () => {
@@ -108,10 +130,11 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     
     if (chart) chart.destroy();
+    const theme = getChartTheme();
     // Create a gradient fill for the line chart
     const fillGradient = ctx.createLinearGradient(0, 0, 0, ctx.canvas.height);
-    fillGradient.addColorStop(0, 'rgba(26, 115, 232, 0.5)');
-    fillGradient.addColorStop(1, 'rgba(26, 115, 232, 0)');
+    fillGradient.addColorStop(0, theme.lineFillStart);
+    fillGradient.addColorStop(1, theme.lineFillEnd);
 
     chart = new Chart(ctx, {
       data: {
@@ -121,7 +144,7 @@ document.addEventListener("DOMContentLoaded", () => {
             type: "line",
             label: "Tab count",
             data: tabCounts,
-            borderColor: "rgb(26, 115, 232)",
+            borderColor: theme.lineColor,
             borderWidth: 2,
             fill: true,
             backgroundColor: fillGradient,
@@ -143,16 +166,28 @@ document.addEventListener("DOMContentLoaded", () => {
       },
       options: {
         responsive: true,
+        plugins: {
+          legend: {
+            labels: {
+              color: theme.legendColor,
+            },
+          },
+        },
         scales: {
-          x: { 
-            ticks: { 
-              color: "black",
+          x: {
+            grid: { color: theme.gridColor },
+            ticks: {
+              color: theme.tickColor,
               autoSkip: true,
               maxRotation: 0,
               minRotation: 0
-            } 
+            }
           },
-          y: { beginAtZero: true, ticks: { color: "black" } }
+          y: {
+            beginAtZero: true,
+            grid: { color: theme.gridColor },
+            ticks: { color: theme.tickColor }
+          }
         },
       },
     });
@@ -183,6 +218,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Create timeChart using Chart.js for the time-based graph
   const createTimeChart = (data, range) => {
     if (timeChart) timeChart.destroy();
+    const theme = getChartTheme();
     const timeUnit = getTimeUnit(range);
     timeChart = new Chart(timeCtx, {
       type: 'line',
@@ -191,10 +227,10 @@ document.addEventListener("DOMContentLoaded", () => {
         datasets: [{
           label: '',
           data: data.map(entry => entry.tabCount),
-          borderColor: 'rgb(26, 115, 232)',
+          borderColor: theme.lineColor,
           borderWidth: 1,
           fill: true,
-          backgroundColor: 'rgba(26, 115, 232, 0.5)',
+          backgroundColor: theme.lineFillStart,
           pointRadius: 0,
           tension: 0.1,
           stepped: stepEnabled ? 'before' : false,
@@ -204,6 +240,7 @@ document.addEventListener("DOMContentLoaded", () => {
         scales: {
           x: {
             type: 'time',
+            grid: { color: theme.gridColor },
             time: {
               unit: timeUnit, // dynamically set time unit
               tooltipFormat: 'MMM d, HH:mm',
@@ -216,15 +253,16 @@ document.addEventListener("DOMContentLoaded", () => {
               }
             },
             ticks: {
-              color: "black",
+              color: theme.tickColor,
               autoSkip: true,
               maxTicksLimit: range === 'allTime' ? 12 : 13
             }
           },
           y: {
             beginAtZero: !autoScale,
+            grid: { color: theme.gridColor },
             ticks: {
-              color: "black",
+              color: theme.tickColor,
               maxTicksLimit: 8
             }
           }
@@ -241,12 +279,32 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   };
 
+  const setActiveTimeButton = (range) => {
+    timeButtons.forEach(btn => btn.classList.remove('active'));
+    if (timeButtonMap[range]) {
+      timeButtonMap[range].classList.add('active');
+    }
+  };
+
+  const selectTimeRange = (range) => {
+    selectedTimeRange = validTimeRanges.includes(range) ? range : 'today';
+    chrome.storage.local.set({ selectedTimeRange });
+    setActiveTimeButton(selectedTimeRange);
+    updateTimeChart(selectedTimeRange);
+  };
+
   // Attach event listeners to time interval buttons and toggles
-  document.getElementById('todayButton').addEventListener('click', () => updateTimeChart('today'));
-  document.getElementById('weekButton').addEventListener('click', () => updateTimeChart('week'));
-  document.getElementById('monthButton').addEventListener('click', () => updateTimeChart('month'));
-  document.getElementById('yearButton').addEventListener('click', () => updateTimeChart('year'));
-  document.getElementById('allTimeButton').addEventListener('click', () => updateTimeChart('allTime'));
+  validTimeRanges.forEach(range => {
+    timeButtonMap[range].addEventListener('click', () => selectTimeRange(range));
+  });
+
+  // Update chart colors if system/Chrome theme changes while popup is open
+  darkModeQuery.addEventListener('change', () => {
+    updateMainStats();
+    if (timeChart) {
+      updateTimeChart(selectedTimeRange);
+    }
+  });
 
   document.getElementById('autoScaleToggle').addEventListener('change', function() {
     autoScale = this.checked;
@@ -290,7 +348,7 @@ document.addEventListener("DOMContentLoaded", () => {
       tab.classList.add("active");
       tabContents[index].classList.add("active");
       if (index === 1 && !timeChart) {
-        updateTimeChart('today');
+        updateTimeChart(selectedTimeRange);
       }
     });
   });
@@ -305,7 +363,8 @@ document.addEventListener("DOMContentLoaded", () => {
     autoScale: true,
     numOfDays: 7,
     dateFormatType: 'dd/mm',
-    showTabsNumber: true
+    showTabsNumber: true,
+    selectedTimeRange: 'today'
   }, (result) => {
     stepEnabled = result.stepEnabled;
     autoScale = result.autoScale;
@@ -314,26 +373,17 @@ document.addEventListener("DOMContentLoaded", () => {
     dateFormatSelect.value = dateFormatType;
     showTabsNumber = result.showTabsNumber;
     tabWindowToggle.checked = showTabsNumber;
-    // Restore second tab toggle states
+    selectedTimeRange = validTimeRanges.includes(result.selectedTimeRange) ? result.selectedTimeRange : 'today';
+    // Restore second tab toggle states and time range button
     document.getElementById('autoScaleToggle').checked = autoScale;
     document.getElementById('stepToggle').checked = stepEnabled;
+    setActiveTimeButton(selectedTimeRange);
     updateBadge();
     updateMainStats(); // Initial rendering of daily tabs chart
   });
 
-  // Set default active state for "Today" time chart button
-  document.getElementById('todayButton').classList.add('active');
-
-  // Manage active state on time interval button group
-  timeButtons.forEach(button => {
-    button.addEventListener('click', () => {
-      timeButtons.forEach(btn => btn.classList.remove('active'));
-      button.classList.add('active');
-    });
-  });
-
   // --- Export / Import functionality ---
-  const historyLimit = 5000;
+  const historyLimit = 10000;
   const getDayTimestamp = (timestamp) => {
     const date = new Date(timestamp);
     return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
@@ -432,7 +482,7 @@ document.addEventListener("DOMContentLoaded", () => {
           chrome.storage.local.set(mergedData, () => {
             // Refresh UI after import
             updateMainStats();
-            updateTimeChart('today');
+            updateTimeChart(selectedTimeRange);
             updateBadge();
             alert('Data imported and merged successfully.');
           });

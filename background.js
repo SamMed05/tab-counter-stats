@@ -101,19 +101,33 @@ const aggregateHistory = (entries, range) => {
   }
 
   if (range === 'month') {
-    const detailedEntries = entries
-      .sort((a, b) => a.timestamp - b.timestamp)
-      .map(entry => ({
-        timestamp: entry.timestamp,
-        tabCount: entry.samples ? Math.round(entry.tabCount / entry.samples) : entry.tabCount
-      }));
+    const toPoint = (entry) => ({
+      timestamp: entry.timestamp,
+      tabCount: entry.samples ? Math.round(entry.tabCount / entry.samples) : entry.tabCount
+    });
 
-    if (detailedEntries.length <= MAX_MONTH_POINTS) return detailedEntries;
+    const sortedEntries = entries.sort((a, b) => a.timestamp - b.timestamp);
+    // Keep all already-aggregated daily summary entries (archived/legacy) so none get skipped
+    const dailyEntries = sortedEntries.filter(entry => entry.samples > 0).map(toPoint);
+    const rawEntries = sortedEntries.filter(entry => !entry.samples).map(toPoint);
 
-    const step = (detailedEntries.length - 1) / (MAX_MONTH_POINTS - 1);
-    return Array.from({ length: MAX_MONTH_POINTS }, (_, index) => (
-      detailedEntries[Math.round(index * step)]
-    ));
+    const maxRawPoints = Math.max(0, MAX_MONTH_POINTS - dailyEntries.length);
+    let sampledRawEntries = rawEntries;
+    if (rawEntries.length > maxRawPoints) {
+      if (maxRawPoints === 0) {
+        sampledRawEntries = [];
+      } else if (maxRawPoints === 1) {
+        sampledRawEntries = [rawEntries[rawEntries.length - 1]];
+      } else {
+        const step = (rawEntries.length - 1) / (maxRawPoints - 1);
+        sampledRawEntries = Array.from({ length: maxRawPoints }, (_, index) => (
+          rawEntries[Math.round(index * step)]
+        ));
+      }
+    }
+
+    return [...dailyEntries, ...sampledRawEntries]
+      .sort((a, b) => a.timestamp - b.timestamp);
   }
 
   const buckets = new Map();

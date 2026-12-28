@@ -1,8 +1,45 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter&display=swap');
 
+:root {
+    color-scheme: light dark;
+    --bg-color: #ffffff;
+    --text-color: #202124;
+    --border-color: #e5e5e5;
+    --accent-bg: #1a73e8;
+    --accent-text: #ffffff;
+    --accent-border: #1a73e84d;
+    --btn-bg: #e1edf5;
+    --btn-text: #202124;
+    --tab-bg: #e5e5e5;
+    --reset-bg: #e5e5e5;
+    --reset-hover-bg: #d5d5d5;
+    --input-bg: #ffffff;
+    --input-border: #c6c6c6;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg-color: #202124;
+        --text-color: #e8eaed;
+        --border-color: #3c4043;
+        --accent-bg: #2f6fdb;
+        --accent-text: #ffffff;
+        --accent-border: #8ab4f84d;
+        --btn-bg: #2a3444;
+        --btn-text: #e8eaed;
+        --tab-bg: #292a2d;
+        --reset-bg: #303134;
+        --reset-hover-bg: #3c4043;
+        --input-bg: #292a2d;
+        --input-border: #5f6368;
+    }
+}
+
 body {
     font-size: 0.8em;
     font-family: 'Inter', sans-serif;
+    background-color: var(--bg-color);
+    color: var(--text-color);
 }
 
 h2 {
@@ -26,8 +63,9 @@ h2 {
 }
 
 .title-btn {
-    background: #e1edf5;
-    border: 1px solid #1a73e84d;
+    background: var(--btn-bg);
+    color: var(--btn-text);
+    border: 1px solid var(--accent-border);
     border-radius: 6px;
     padding: 4px 8px;
     font-size: 0.75rem;
@@ -38,8 +76,8 @@ h2 {
 }
 
 .title-btn:hover {
-    background-color: #1a73e8;
-    color: #fff;
+    background-color: var(--accent-bg);
+    color: var(--accent-text);
     transition: background .15s;
 }
 
@@ -57,23 +95,29 @@ table {
 
 table th {
     text-align: left;
-    background-color: #1a73e8;
-    color: #fff;
-    border: 1px solid #e5e5e5;
+    background-color: var(--accent-bg);
+    color: var(--accent-text);
+    border: 1px solid var(--border-color);
     padding: 4px 4px 4px 7px;
 }
 
 table td {
-    border: 1px solid #e5e5e5;
+    border: 1px solid var(--border-color);
     padding: 4px;
 }
 
 #resetButton {
-    background: #e5e5e5;
-    border: 1px solid #e5e5e5;
+    background: var(--reset-bg);
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
     padding: 1px;
     height: 100%;
     width: 100%;
+    cursor: pointer;
+}
+
+#resetButton:hover {
+    background: var(--reset-hover-bg);
 }
 
 /* .chartDiv {
@@ -95,46 +139,55 @@ table td {
 
 #numOfDays {
     width: 45px;
+    background-color: var(--input-bg);
+    color: var(--text-color);
+    border: 1px solid var(--input-border);
+    border-radius: 3px;
 }
 
 #dateFormat {
     width: 70px;
     margin: 0 5px 0 2px;
     padding: 1px 2px;
+    background-color: var(--input-bg);
+    color: var(--text-color);
+    border: 1px solid var(--input-border);
+    border-radius: 3px;
 }
 
 input[type="checkbox"] {
     margin: 0 5px 0 0;
-    accent-color: #1a73e8;
+    accent-color: var(--accent-bg);
 }
 
 .tabs {
     display: flex;
     cursor: pointer;
     margin-top: 10px;
-    border-bottom: 1px solid #e5e5e5;
+    border-bottom: 1px solid var(--border-color);
 }
 
 .tab {
     flex: 1;
     padding: 5px;
     text-align: center;
-    background-color: #e5e5e5;
-    border: 1px solid #e5e5e5;
+    background-color: var(--tab-bg);
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
     border-bottom: none;
     border-radius: 10px 10px 0 0;
     margin-right: 2px;
 }
 
 .tab.active {
-    background-color: #1a73e8;
-    color: #fff;
-    border-bottom: 1px solid #1a73e8;
+    background-color: var(--accent-bg);
+    color: var(--accent-text);
+    border-bottom: 1px solid var(--accent-bg);
 }
 
 .tab-content {
     display: none;
-    border: 1px solid #e5e5e5;
+    border: 1px solid var(--border-color);
     border-radius: 0 0 10px 10px;
     padding: 10px;
 }
@@ -154,20 +207,22 @@ input[type="checkbox"] {
 .chartOptions button {
     font-size: 0.9em;
     padding: 3px 6px;
-    background-color: #e1edf5;
-    border: 1px solid #1a73e84d;
+    background-color: var(--btn-bg);
+    color: var(--btn-text);
+    border: 1px solid var(--accent-border);
     border-radius: 10px;
+    cursor: pointer;
 }
 
 .chartOptions button:hover{
-    background-color: #1a73e8;
-    color: #fff;
+    background-color: var(--accent-bg);
+    color: var(--accent-text);
     transition: all 0.1s;
 }
 
 .chartOptions button.active {
-    background-color: #1a73e8;
-    color: #fff;
+    background-color: var(--accent-bg);
+    color: var(--accent-text);
 }
 
 .chartOptions label {
