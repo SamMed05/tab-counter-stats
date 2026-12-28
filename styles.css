@@ -160,6 +160,33 @@ input[type="checkbox"] {
     accent-color: var(--accent-bg);
 }
 
+#autoScaleToggle[data-mode="smart"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 13px;
+    height: 13px;
+    margin: 0 5px 0 0;
+    padding: 0;
+    border: none;
+    border-radius: 2px;
+    background-color: var(--accent-bg);
+    position: relative;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+#autoScaleToggle[data-mode="smart"]::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background-color: var(--accent-text);
+    transform: translate(-50%, -50%);
+}
+
 .tabs {
     display: flex;
     cursor: pointer;
@@ -233,4 +260,9 @@ input[type="checkbox"] {
     display: flex;
     flex-direction: column;
     gap: 4px;
+}
+
+.timeToggles > div {
+    display: flex;
+    align-items: center;
 }

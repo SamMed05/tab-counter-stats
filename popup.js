@@ -25,8 +25,71 @@ document.addEventListener("DOMContentLoaded", () => {
     year: document.getElementById('yearButton'),
     allTime: document.getElementById('allTimeButton'),
   };
-  let stepEnabled = false, autoScale = false, dateFormatType = 'dd/mm', showTabsNumber = true, selectedTimeRange = 'today';
+  let stepEnabled = false, autoScaleMode = 'on', dateFormatType = 'dd/mm', showTabsNumber = true, selectedTimeRange = 'today';
   let chart, timeChart;
+  let lastTimeChartData = null, lastTimeChartRange = 'today';
+  const autoScaleToggle = document.getElementById('autoScaleToggle');
+  const autoScaleContainer = document.getElementById('autoScaleContainer');
+  const validAutoScaleModes = ['off', 'on', 'smart'];
+  const autoScaleTooltips = {
+    off: 'Auto scale: Off (Y-axis starts at 0)',
+    on: 'Auto scale: On (fits all data points)',
+    smart: 'Auto scale: Smart (ignores brief sudden drops, e.g. from Chrome restarts or crashes)'
+  };
+
+  const syncAutoScaleUI = () => {
+    autoScaleToggle.dataset.mode = autoScaleMode;
+    autoScaleToggle.checked = autoScaleMode !== 'off';
+    autoScaleToggle.indeterminate = autoScaleMode === 'smart';
+    const tooltip = autoScaleTooltips[autoScaleMode];
+    autoScaleContainer.title = tooltip;
+    autoScaleToggle.title = tooltip;
+  };
+
+  // Selectively remove brief sudden drops to very low tab counts (e.g. crash/restore blips)
+  const filterUnintentionalDrops = (entries) => {
+    if (!Array.isArray(entries) || entries.length < 5) return entries;
+    const sortedCounts = entries.map(e => e.tabCount).sort((a, b) => a - b);
+    const median = sortedCounts[Math.floor(sortedCounts.length / 2)];
+    if (median < 15) return entries;
+
+    const dropThreshold = Math.max(5, median * 0.25);
+    const normalThreshold = median * 0.5;
+    const maxDropDurationMs = 20 * 60 * 1000;
+    const dropIndices = new Set();
+
+    let i = 0;
+    while (i < entries.length) {
+      if (entries[i].tabCount <= dropThreshold) {
+        const start = i;
+        while (i < entries.length && entries[i].tabCount <= dropThreshold) {
+          i++;
+        }
+        const end = i - 1;
+        const prev = start > 0 ? entries[start - 1] : null;
+        const next = i < entries.length ? entries[i] : null;
+        const runLength = end - start + 1;
+        const duration = entries[end].timestamp - entries[start].timestamp;
+
+        const isBoundedByNormal =
+          prev && next &&
+          prev.tabCount >= normalThreshold &&
+          next.tabCount >= normalThreshold;
+
+        if (isBoundedByNormal && (runLength <= 3 || duration <= maxDropDurationMs)) {
+          for (let j = start; j <= end; j++) {
+            dropIndices.add(j);
+          }
+        }
+      } else {
+        i++;
+      }
+    }
+
+    return dropIndices.size > 0
+      ? entries.filter((_, idx) => !dropIndices.has(idx))
+      : entries;
+  };
 
   // Theme helper following system/Chrome preference
   const darkModeQuery = window.matchMedia('(prefers-color-scheme: dark)');
@@ -217,16 +280,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Create timeChart using Chart.js for the time-based graph
   const createTimeChart = (data, range) => {
+    lastTimeChartData = data;
+    lastTimeChartRange = range;
     if (timeChart) timeChart.destroy();
+    const chartData = autoScaleMode === 'smart' ? filterUnintentionalDrops(data) : data;
     const theme = getChartTheme();
     const timeUnit = getTimeUnit(range);
     timeChart = new Chart(timeCtx, {
       type: 'line',
       data: {
-        labels: data.map(entry => new Date(entry.timestamp)),
+        labels: chartData.map(entry => new Date(entry.timestamp)),
         datasets: [{
           label: '',
-          data: data.map(entry => entry.tabCount),
+          data: chartData.map(entry => entry.tabCount),
           borderColor: theme.lineColor,
           borderWidth: 1,
           fill: true,
@@ -259,7 +325,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
           },
           y: {
-            beginAtZero: !autoScale,
+            beginAtZero: autoScaleMode === 'off',
             grid: { color: theme.gridColor },
             ticks: {
               color: theme.tickColor,
@@ -306,12 +372,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  document.getElementById('autoScaleToggle').addEventListener('change', function() {
-    autoScale = this.checked;
-    chrome.storage.local.set({ autoScale });
-    if (timeChart) {
-      timeChart.options.scales.y.beginAtZero = !autoScale;
-      timeChart.update();
+  autoScaleToggle.addEventListener('click', () => {
+    const nextIndex = (validAutoScaleModes.indexOf(autoScaleMode) + 1) % validAutoScaleModes.length;
+    autoScaleMode = validAutoScaleModes[nextIndex];
+    syncAutoScaleUI();
+    chrome.storage.local.set({ autoScaleMode, autoScale: autoScaleMode !== 'off' });
+    if (lastTimeChartData) {
+      createTimeChart(lastTimeChartData, lastTimeChartRange);
     }
   });
 
@@ -361,13 +428,16 @@ document.addEventListener("DOMContentLoaded", () => {
   chrome.storage.local.get({
     stepEnabled: true,
     autoScale: true,
+    autoScaleMode: null,
     numOfDays: 7,
     dateFormatType: 'dd/mm',
     showTabsNumber: true,
     selectedTimeRange: 'today'
   }, (result) => {
     stepEnabled = result.stepEnabled;
-    autoScale = result.autoScale;
+    autoScaleMode = validAutoScaleModes.includes(result.autoScaleMode)
+      ? result.autoScaleMode
+      : (result.autoScale ? 'on' : 'off');
     inputDays.value = result.numOfDays;
     dateFormatType = result.dateFormatType;
     dateFormatSelect.value = dateFormatType;
@@ -375,7 +445,7 @@ document.addEventListener("DOMContentLoaded", () => {
     tabWindowToggle.checked = showTabsNumber;
     selectedTimeRange = validTimeRanges.includes(result.selectedTimeRange) ? result.selectedTimeRange : 'today';
     // Restore second tab toggle states and time range button
-    document.getElementById('autoScaleToggle').checked = autoScale;
+    syncAutoScaleUI();
     document.getElementById('stepToggle').checked = stepEnabled;
     setActiveTimeButton(selectedTimeRange);
     updateBadge();
