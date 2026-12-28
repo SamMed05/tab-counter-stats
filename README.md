@@ -6,7 +6,7 @@ Get it on the Chrome Web Store: [🔗 Tabs/Windows Counter and Stats](https://ch
 
 ## Preview
 
-| ![Screenshot 1](screenshot1.png "Screenshot 1") | ![Screenshot 2](screenshot2.png "Screenshot 2") |
+| ![Screenshot 1](screenshot1.png "Screenshot 1") | ![Screenshot 2](screenshot2_dark.png "Screenshot 2") |
 |-------------------------------------------------|-------------------------------------------------|
 
 ## Info
